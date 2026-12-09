@@ -1,0 +1,96 @@
+---
+title: MIND
+description: Integrate Agno with MIND to give agents long-term memory backed by a knowledge graph.
+---
+
+[MIND](https://m-i-n-d.ai) is a hosted memory and knowledge-graph service. The `agno-mind` package provides `MindTools`, a toolkit that lets an agent search, store and load memories, and `MindKnowledge`, a knowledge source that plugs MIND into Agno's knowledge search.
+
+## Prerequisites
+
+The following examples require the `agno-mind` library.
+
+```shell
+uv pip install -U agno agno-mind openai
+```
+
+Set `MIND_API_KEY` to a MIND API key (Settings → Developer → API Keys at [m-i-n-d.ai](https://m-i-n-d.ai)). The examples also require `OPENAI_API_KEY`.
+
+<CodeGroup>
+```bash Mac/Linux
+export MIND_API_KEY="your_mind_api_key_here"
+export OPENAI_API_KEY="your_openai_api_key_here"
+```
+
+```bash Windows
+$Env:MIND_API_KEY="your_mind_api_key_here"
+$Env:OPENAI_API_KEY="your_openai_api_key_here"
+```
+</CodeGroup>
+
+## Example
+
+The following agent loads context from MIND, searches it before answering, and stores what it learns:
+
+```python mind_tools.py
+from agno.agent import Agent
+from agno.models.openai import OpenAIChat
+from agno_mind import MindTools
+
+agent = Agent(
+    model=OpenAIChat(id="gpt-5.2"),
+    tools=[MindTools()],
+    markdown=True,
+)
+
+agent.print_response("Remember that I prefer vegetarian meals and I'm allergic to nuts.")
+agent.print_response("Plan a dinner menu for me this weekend.")
+```
+
+Every tool has an async variant, so `agent.arun()` and `agent.aprint_response()` do not block the event loop.
+
+## MIND as knowledge
+
+`MindKnowledge` implements Agno's knowledge protocol. With `search_knowledge=True`, the agent's built-in `search_knowledge_base` tool queries MIND:
+
+```python mind_knowledge.py
+from agno.agent import Agent
+from agno.models.openai import OpenAIChat
+from agno_mind import MindKnowledge
+
+agent = Agent(
+    model=OpenAIChat(id="gpt-5.2"),
+    knowledge=MindKnowledge(),
+    search_knowledge=True,
+)
+
+agent.print_response("What did we decide about the Q3 launch?")
+```
+
+`MindKnowledge` is read-only. Add `MindTools(enable_query=False, enable_context=False)` to let the same agent store memories.
+
+## Toolkit Functions
+
+| Function        | Description                                                                 |
+| --------------- | --------------------------------------------------------------------------- |
+| `mind_query`    | Search the knowledge graph and return the retrieved context with sources.  |
+| `mind_remember` | Store a fact, decision or task outcome as a private entry.                 |
+| `mind_context`  | Load identity, rules, priorities and recent activity at the start of a task. |
+
+## Toolkit Params
+
+| Parameter            | Type                  | Default     | Description                                                        |
+| -------------------- | --------------------- | ----------- | ------------------------------------------------------------------ |
+| `api_key`            | `Optional[str]`       | `None`      | MIND API key. Uses `MIND_API_KEY` if not set.                      |
+| `base_url`           | `Optional[str]`       | `None`      | MIND base URL. Uses `MIND_BASE_URL` or `https://m-i-n-d.ai`.       |
+| `enable_query`       | `bool`                | `True`      | Enable `mind_query`.                                               |
+| `enable_remember`    | `bool`                | `True`      | Enable `mind_remember`.                                            |
+| `enable_context`     | `bool`                | `True`      | Enable `mind_context`.                                             |
+| `all`                | `bool`                | `False`     | Enable all tools. Overrides individual enable flags when `True`.   |
+| `default_tags`       | `Optional[list[str]]` | `["agno"]`  | Tags added to every stored entry.                                  |
+| `folder`             | `Optional[str]`       | `None`      | MIND folder for stored entries.                                    |
+| `max_context_tokens` | `int`                 | `8000`      | Retrieval ceiling for `mind_query`.                                |
+
+## Developer Resources
+
+- [agno-mind on GitHub](https://github.com/theastraway/agno-mind)
+- [MIND](https://m-i-n-d.ai)
